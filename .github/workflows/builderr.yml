@@ -42,17 +42,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install LLD linker & FreeBSD target
-        run: |
-          sudo apt-get update && sudo apt-get install -y lld
-          rustup target add x86_64-unknown-freebsd
-
-      - name: Cross-compile FreeBSD ELF
-        run: |
-          rustc -O --target x86_64-unknown-freebsd \
-            -C linker=rust-lld \
-            -C link-arg=--unresolved-symbols=ignore-all \
-            main.rs -o flasher-freebsd-x86_64
+      - name: Compile natively inside FreeBSD VM
+        uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          prepare: |
+            pkg install -y rust
+          run: |
+            rustc -O main.rs -o flasher-freebsd-x86_64
 
       - name: Upload FreeBSD artifact
         uses: actions/upload-artifact@v4

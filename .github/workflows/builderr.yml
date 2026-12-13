@@ -1,0 +1,61 @@
+name: Build Cross-Platform Binaries
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+jobs:
+  build-native:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            name: flasher-linux-x86_64
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            name: flasher-macos-arm64
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            name: flasher-macos-x86_64
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust target
+        run: rustup target add ${{ matrix.target }}
+
+      - name: Compile with rustc
+        run: rustc -O --target ${{ matrix.target }} main.rs -o ${{ matrix.name }}
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.name }}
+
+  build-freebsd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LLD linker & FreeBSD target
+        run: |
+          sudo apt-get update && sudo apt-get install -y lld
+          rustup target add x86_64-unknown-freebsd
+
+      - name: Cross-compile FreeBSD ELF
+        run: |
+          rustc -O --target x86_64-unknown-freebsd \
+            -C linker=rust-lld \
+            -C link-arg=--unresolved-symbols=ignore-all \
+            main.rs -o flasher-freebsd-x86_64
+
+      - name: Upload FreeBSD artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: flasher-freebsd-x86_64
+          path: flasher-freebsd-x86_64
